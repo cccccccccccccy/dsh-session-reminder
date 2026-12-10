@@ -8,9 +8,21 @@
  * dot on a Session row). The panel page lists both groups with matching
  * symbols and opens a Session on click.
  *
+ * The same two counts are also projected onto every Workspace row in the
+ * browsing region: a Workspace whose Sessions are running, or finished and
+ * unread, carries the matching badge beside its folder name. The browsing
+ * region ships no Workspace-row seat, so that half decorates the rendered row
+ * element from a headless sidebar-foot occupant instead of a slot.
+ *
+ * A reminder is per complete Session, not per agent: a conversation that
+ * delegates to subagents is one row, because its children are implementation
+ * detail of that conversation (the sidebar tree keeps them out of its rows the
+ * same way). Their status still feeds the row, so a conversation whose root
+ * paused while a child works stays in the running group.
+ *
  * Data arrives through the framework's standard props:
- * `useSessions` (Host catalog rows) and `useSessionStatus` (independent UI
- * status per Session). Nothing here folds Session events itself.
+ * `useSessions` (Host catalog rows and their lineage) and `useSessionStatus`
+ * (independent UI status per Session). Nothing here folds Session events itself.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-session-reminder',
@@ -34,7 +46,7 @@ window.__ModuleLoader__.load({
       emptyActive: '没有正在运行的会话',
       emptyCompleted: '没有待查看的已完成会话',
       emptyHint: '当有会话正在运行，或有会话在你离开时完成，这里就会列出它们。',
-      hint: '打开一个会话后，它的提醒会自动消失。',
+      hint: '一个会话只占一行。打开会话后，已完成的提醒会自动消失；需要你回应的会话会留到你回应为止。',
       statusRunning: '进行中',
       statusApproval: '等待审批',
       statusQuestion: '等待回答',
@@ -42,6 +54,9 @@ window.__ModuleLoader__.load({
       statusPending: '等待你的回应',
       statusCompleted: '已完成',
       statusIdle: '空闲',
+      folderRunning: '{n} 个会话进行中',
+      folderCompleted: '{n} 个会话已完成待查看',
+      subagents: '{n} 个子智能体',
       rowOpen: '打开会话：{title}',
       timeJustNow: '刚刚',
       timeMinutesAgo: '{n} 分钟前',
@@ -61,7 +76,7 @@ window.__ModuleLoader__.load({
       emptyActive: 'No session is running',
       emptyCompleted: 'No finished session awaits review',
       emptyHint: 'Sessions appear here while they run, and when they finish while you are elsewhere.',
-      hint: 'Opening a session clears its reminder.',
+      hint: 'One conversation is one row. Opening it clears its finished reminder; a conversation that awaits your answer stays until you respond.',
       statusRunning: 'Running',
       statusApproval: 'Waiting for approval',
       statusQuestion: 'Waiting for your answer',
@@ -69,6 +84,9 @@ window.__ModuleLoader__.load({
       statusPending: 'Waiting for you',
       statusCompleted: 'Finished',
       statusIdle: 'Idle',
+      folderRunning: '{n} running',
+      folderCompleted: '{n} finished, unread',
+      subagents: '{n} subagents',
       rowOpen: 'Open session: {title}',
       timeJustNow: 'just now',
       timeMinutesAgo: '{n} min ago',
@@ -116,30 +134,54 @@ window.__ModuleLoader__.load({
 .smr-badge[data-kind=running]{top:-6px;border-radius:7px;background:var(--dsw-alias-state-business-primary)}
 .smr-badge[data-kind=finished]{bottom:-6px;border-radius:4px;background:var(--dsw-alias-state-success-primary)}
 .smr-glyph[data-solo=finished] .smr-badge[data-kind=finished]{top:-6px;bottom:auto}
+/* Workspace-row badges: written into the shipped row element (no row slot
+   exists), pinned to its inline end and hidden while the row shows its own
+   hover actions in that same corner. */
+[data-row-key^="workspace:"]{position:relative}
+[data-row-key^="workspace:"]:hover>.smr-wsBadges{opacity:0}
+.smr-wsBadges{position:absolute;inset-inline-end:8px;top:50%;display:inline-flex;align-items:center;gap:3px;transform:translateY(-50%);pointer-events:none;transition:opacity .1s}
+.smr-wsBadge{box-sizing:border-box;min-width:13px;height:13px;padding:0 3px;color:#fff;font-size:9px;font-weight:600;line-height:13px;font-variant-numeric:tabular-nums;text-align:center}
+.smr-wsBadge[data-kind=running]{border-radius:7px;background:var(--dsw-alias-state-business-primary)}
+.smr-wsBadge[data-kind=finished]{border-radius:4px;background:var(--dsw-alias-state-success-primary)}
 `;
 
     const EMPTY_STATUSES = new Map();
-    const EMPTY_SESSIONS = { phase: 'ready', ids: [], byId: {} };
+    const EMPTY_SESSIONS = { phase: 'ready', ids: [], byId: {}, projectionsBySession: {} };
     const useEmptyStatus = (selector) => selector(EMPTY_STATUSES);
     const useEmptySessions = (selector) => selector(EMPTY_SESSIONS);
+    const useEmptySnapshot = (selector) => selector(undefined);
 
-    /** Sessions still running (a pending interaction keeps its Session running). */
-    function countActive(statuses) {
-      let total = 0;
-      for (const status of statuses.values()) {
-        if (status.running === true || status.pendingInteraction !== undefined) total += 1;
+    /** Lineage walks stay bounded even if a catalog reports a cycle. */
+    const LINEAGE_LIMIT = 32;
+
+    /**
+     * The complete Session that owns `id`: the ancestor conversation that
+     * started it.
+     *
+     * A subagent Session is implementation detail of its parent conversation —
+     * the sidebar tree keeps those rows out of its list and reports them under
+     * the parent's own row — so one conversation yields one reminder, however
+     * many agents carry it out.
+     */
+    function rootSessionOf(id, byId) {
+      let current = id;
+      const seen = new Set([id]);
+      for (let guard = 0; guard < LINEAGE_LIMIT; guard += 1) {
+        const row = byId[current];
+        const parent = row === undefined ? undefined : (row.parentId ?? row.parentSessionId);
+        if (typeof parent !== 'string' || parent.length === 0 || seen.has(parent)) return current;
+        seen.add(parent);
+        current = parent;
       }
-      return total;
+      return current;
     }
 
-    /** Sessions that stopped while the main view was elsewhere and stay unread. */
-    function countCompleted(statuses) {
-      let total = 0;
-      for (const status of statuses.values()) {
-        if (status.running === true || status.pendingInteraction !== undefined) continue;
-        if (status.completionUnread === true) total += 1;
-      }
-      return total;
+    /** How much one pending request outranks another across a lineage. */
+    function pendingWeight(kind) {
+      if (kind === 'approval') return 3;
+      if (kind === 'plan-review') return 2;
+      if (kind === 'question') return 1;
+      return 0;
     }
 
     function isActive(status) {
@@ -182,27 +224,103 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Derive the two reminder groups from the catalog rows and their UI status. */
-    function deriveRows(list, statuses) {
-      const running = [];
-      const finished = [];
-      const ids = Array.isArray(list.ids) ? list.ids : [];
-      for (const id of ids) {
-        const summary = list.byId[id];
+    /**
+     * Fold every known Session into the complete Session that owns it.
+     *
+     * Membership reaches children discovered through a subagent catalog, so
+     * their activity still feeds the root's facts; only a root the catalog lists
+     * becomes a reminder, because that is the row the user can open.
+     */
+    function completeSessions(list, statuses) {
+      const byId = typeof list?.byId === 'object' && list.byId !== null ? list.byId : {};
+      const listed = new Set(Array.isArray(list?.ids) ? list.ids : []);
+      const members = new Map();
+      const remember = (id) => {
+        const root = rootSessionOf(id, byId);
+        const group = members.get(root);
+        if (group === undefined) members.set(root, [id]);
+        else group.push(id);
+      };
+      for (const id of Object.keys(byId)) remember(id);
+      for (const id of statuses.keys()) {
+        if (byId[id] === undefined) remember(id);
+      }
+      const byRoot = new Map();
+      for (const [root, group] of members) {
+        if (!listed.has(root)) continue;
+        const summary = byId[root];
         if (summary === undefined || summary.blank === true) continue;
+        byRoot.set(root, completeSessionFacts(root, group, summary, byId, statuses));
+      }
+      return { byId, byRoot };
+    }
+
+    /**
+     * One complete Session's reminder facts: its own row's identity and time,
+     * its lineage's pending request, and activity folded from every member.
+     *
+     * `unread` stays the root's own fact, the same one behind the green "done"
+     * dot on its sidebar row: a child stops after every delegation, so counting
+     * a child's unread state would leave the conversation looking unread for
+     * good.
+     */
+    function completeSessionFacts(root, members, summary, byId, statuses) {
+      let updatedAt = typeof summary.updatedAt === 'number' ? summary.updatedAt : 0;
+      let active = false;
+      let activeChildren = 0;
+      let pending;
+      let pendingRank = -1;
+      let unread = false;
+      for (const id of members) {
+        const isRoot = id === root;
+        const row = byId[id];
+        if (row !== undefined && typeof row.updatedAt === 'number' && row.updatedAt > updatedAt) {
+          updatedAt = row.updatedAt;
+        }
         const status = statuses.get(id);
         if (status === undefined) continue;
-        const row = {
-          id,
-          title: typeof summary.displayTitle === 'string' && summary.displayTitle.length > 0 ? summary.displayTitle : id,
-          cwd: summary.cwd,
-          updatedAt: summary.updatedAt,
-          status,
-        };
-        if (isActive(status)) running.push(row);
-        else if (status.completionUnread === true) finished.push(row);
+        const memberActive = isActive(status);
+        if (memberActive) {
+          active = true;
+          if (!isRoot) activeChildren += 1;
+        }
+        if (isRoot) unread = status.completionUnread === true && !memberActive;
+        const interaction = status.pendingInteraction;
+        if (interaction !== undefined) {
+          const rank = pendingWeight(interaction.kind) * 2 + (isRoot ? 1 : 0);
+          if (rank > pendingRank) {
+            pendingRank = rank;
+            pending = interaction;
+          }
+        }
       }
-      const newestFirst = (left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0);
+      return {
+        id: root,
+        title: typeof summary.displayTitle === 'string' && summary.displayTitle.length > 0 ? summary.displayTitle : root,
+        cwd: summary.cwd,
+        updatedAt,
+        active,
+        activeChildren,
+        pending,
+        unread,
+        status: {
+          running: active,
+          pendingInteraction: pending,
+          completionUnread: unread && !active,
+        },
+      };
+    }
+
+    /** Split complete Sessions into the running and finished-but-unread groups. */
+    function reminderGroups(list, statuses) {
+      const { byRoot } = completeSessions(list, statuses);
+      const running = [];
+      const finished = [];
+      for (const facts of byRoot.values()) {
+        if (isActive(facts.status)) running.push(facts);
+        else if (facts.unread) finished.push(facts);
+      }
+      const newestFirst = (left, right) => right.updatedAt - left.updatedAt;
       running.sort(newestFirst);
       finished.sort(newestFirst);
       return { running, finished };
@@ -235,6 +353,7 @@ window.__ModuleLoader__.load({
       const meta = [presentation.label];
       const folder = folderName(row.cwd);
       if (folder.length > 0) meta.push(folder);
+      if (row.activeChildren > 0) meta.push(t('subagents', { n: row.activeChildren }));
       const time = relativeTime(t, row.updatedAt, now);
       if (time.length > 0) meta.push(time);
       return h(
@@ -307,13 +426,13 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /** The sidebar panel page: running Sessions first, then unread completions. */
+    /** The sidebar panel page: running conversations first, then unread completions. */
     function ReminderPage(props) {
       const { t, openSession } = props;
-      const useSessions = typeof props.useSessions === 'function' ? props.useSessions : useEmptySessions;
-      const useSessionStatus = typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useEmptyStatus;
-      const list = useSessions((state) => state);
-      const statuses = useSessionStatus((snapshot) => snapshot);
+      const useList = typeof props.useSessions === 'function' ? props.useSessions : useEmptySessions;
+      const useStatus = typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useEmptyStatus;
+      const list = useList((state) => state);
+      const statuses = useStatus((snapshot) => snapshot);
       const [now, setNow] = React.useState(() => Date.now());
 
       React.useEffect(() => {
@@ -321,7 +440,7 @@ window.__ModuleLoader__.load({
         return () => window.clearInterval(timer);
       }, []);
 
-      const groups = React.useMemo(() => deriveRows(list, statuses), [list, statuses]);
+      const groups = React.useMemo(() => reminderGroups(list, statuses), [list, statuses]);
       const running = groups.running;
       const finished = groups.finished;
       const loading = list.phase !== 'ready' && running.length === 0 && finished.length === 0;
@@ -396,9 +515,13 @@ window.__ModuleLoader__.load({
     /** The sidebar bell: native panel row owns the click; this is its glyph. */
     function ReminderIcon(props) {
       const size = typeof props.size === 'number' ? props.size : 18;
+      const useList = typeof props.useSessions === 'function' ? props.useSessions : useEmptySessions;
       const useStatus = typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useEmptyStatus;
-      const active = useStatus(countActive);
-      const completed = useStatus(countCompleted);
+      const list = useList((state) => state);
+      const statuses = useStatus((snapshot) => snapshot);
+      const groups = React.useMemo(() => reminderGroups(list, statuses), [list, statuses]);
+      const active = groups.running.length;
+      const completed = groups.finished.length;
       const badges = [];
       if (active > 0) {
         badges.push(
@@ -444,6 +567,172 @@ window.__ModuleLoader__.load({
         ),
         badges,
       );
+    }
+
+    const WORKSPACE_ROW = '[data-row-key^="workspace:"]';
+    const BADGE_CLUSTER = 'smr-wsBadges';
+
+    /**
+     * Aggregate one Workspace's complete Sessions into its two activity counts.
+     *
+     * Counts follow the same fold as the sidebar bell and the reminder page:
+     * `running`/`pendingInteraction` (a pending interaction keeps its Session
+     * running) and `completionUnread` belong to the conversation, and a
+     * Workspace's subagent children never add a second count. Archived Sessions
+     * stay out, so a count never disagrees with the tree the user can see.
+     */
+    function workspaceCounts(items, list, statuses, archivedIds) {
+      const archived = new Set(Array.isArray(archivedIds) ? archivedIds : []);
+      const counts = new Map();
+      if (!Array.isArray(items)) return counts;
+      const { byId, byRoot } = completeSessions(list, statuses);
+      for (const workspace of items) {
+        const sessionIds = Array.isArray(workspace.sessionIds) ? workspace.sessionIds : [];
+        const seen = new Set();
+        let running = 0;
+        let finished = 0;
+        for (const id of sessionIds) {
+          const root = rootSessionOf(id, byId);
+          if (seen.has(root) || archived.has(root)) continue;
+          seen.add(root);
+          const facts = byRoot.get(root);
+          if (facts === undefined) continue;
+          if (isActive(facts.status)) running += 1;
+          else if (facts.unread) finished += 1;
+        }
+        if (running > 0 || finished > 0) {
+          counts.set(String(workspace.workspaceId), { running, finished });
+        }
+      }
+      return counts;
+    }
+
+    /** The badges one Workspace row carries, in display order. */
+    function badgeModel(counts, t) {
+      const model = [];
+      if (counts.running > 0) {
+        model.push({ kind: 'running', n: counts.running, label: t('folderRunning', { n: counts.running }) });
+      }
+      if (counts.finished > 0) {
+        model.push({ kind: 'finished', n: counts.finished, label: t('folderCompleted', { n: counts.finished }) });
+      }
+      return model;
+    }
+
+    /** Repaint one cluster, touching the DOM only when its badges really change. */
+    function paintCluster(cluster, model) {
+      const signature = model.map((badge) => `${badge.kind}:${badge.n}`).join('|');
+      if (cluster.dataset.signature === signature) return;
+      cluster.dataset.signature = signature;
+      cluster.setAttribute('aria-label', model.map((badge) => badge.label).join(' · '));
+      cluster.replaceChildren(
+        ...model.map((badge) => {
+          const element = document.createElement('span');
+          element.className = 'smr-wsBadge';
+          element.dataset.kind = badge.kind;
+          element.textContent = badge.n > 9 ? '9+' : String(badge.n);
+          return element;
+        }),
+      );
+    }
+
+    /** The cluster this row already carries, if any (React itself never adds one). */
+    function clusterOf(row) {
+      for (const child of row.children) {
+        if (child.dataset !== undefined && child.dataset.smrBadges === '1') return child;
+      }
+      return undefined;
+    }
+
+    /**
+     * Paint every rendered Workspace row's badges.
+     *
+     * The browsing region ships no Workspace-row seat, so the row element is
+     * decorated directly. The cluster is appended AFTER the row's own children —
+     * never between them — so React's reconciliation of its four children stays
+     * untouched; absolute positioning puts it over the inline-end corner that
+     * the row's own hover actions claim.
+     */
+    function syncWorkspaceBadges(counts, t) {
+      for (const row of document.querySelectorAll(WORKSPACE_ROW)) {
+        const key = row.getAttribute('data-row-key') ?? '';
+        const count = counts.get(key.slice('workspace:'.length));
+        const existing = clusterOf(row);
+        if (count === undefined) {
+          if (existing !== undefined) existing.remove();
+          continue;
+        }
+        let cluster = existing;
+        if (cluster === undefined) {
+          cluster = document.createElement('span');
+          cluster.className = BADGE_CLUSTER;
+          cluster.dataset.smrBadges = '1';
+          cluster.setAttribute('role', 'img');
+          row.appendChild(cluster);
+        }
+        paintCluster(cluster, badgeModel(count, t));
+      }
+    }
+
+    /**
+     * Headless sidebar-foot occupant: keeps the Workspace rows' badges in step.
+     *
+     * It renders nothing. The counts arrive through the standard `useWorkspaces`
+     * and `useSessionStatus` hooks; the row set changes with folding, grouping
+     * mode and the browsing region's own re-renders, so a filtered
+     * MutationObserver re-runs the paint instead of guessing those edges.
+     */
+    function WorkspaceBadgeSync(props) {
+      const useWorkspaces = typeof props.useWorkspaces === 'function' ? props.useWorkspaces : useEmptySnapshot;
+      const useList = typeof props.useSessions === 'function' ? props.useSessions : useEmptySessions;
+      const useStatus = typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useEmptyStatus;
+      const snapshot = useWorkspaces((state) => state);
+      const list = useList((state) => state);
+      const statuses = useStatus((state) => state);
+      const t = props.t;
+      const counts = React.useMemo(
+        () => workspaceCounts(snapshot?.items, list, statuses, snapshot?.archivedSessionIds),
+        [snapshot, list, statuses],
+      );
+
+      const paint = React.useRef(() => {});
+      paint.current = () => syncWorkspaceBadges(counts, t);
+
+      // Repaint on every counts change; the observer below outlives them.
+      React.useEffect(() => {
+        paint.current();
+      }, [counts, t]);
+
+      React.useEffect(() => {
+        paint.current();
+        let frame = 0;
+        const schedule = () => {
+          if (frame !== 0) return;
+          frame = window.requestAnimationFrame(() => {
+            frame = 0;
+            paint.current();
+          });
+        };
+        const observer = new MutationObserver((records) => {
+          for (const record of records) {
+            for (const node of [...record.addedNodes, ...record.removedNodes]) {
+              if (node.nodeType !== 1) continue;
+              if (node.matches(WORKSPACE_ROW) || node.querySelector(WORKSPACE_ROW) !== null) {
+                schedule();
+                return;
+              }
+            }
+          }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        return () => {
+          observer.disconnect();
+          if (frame !== 0) window.cancelAnimationFrame(frame);
+          for (const cluster of document.querySelectorAll(`.${BADGE_CLUSTER}`)) cluster.remove();
+        };
+      }, []);
+
+      return null;
     }
 
     return {
@@ -492,6 +781,18 @@ window.__ModuleLoader__.load({
           ),
         );
 
+        // Headless: no pixels of its own, it only decorates the Workspace rows.
+        ctx.slots.inject('sidebar.footer.action', () =>
+          ctx.slots.register(
+            {
+              name: 'sidebar.footer.action',
+              id: 'session-reminder.workspace-badges',
+              order: 90,
+              locale: NS,
+            },
+            WorkspaceBadgeSync,
+          ),
+        );
       },
     };
   },

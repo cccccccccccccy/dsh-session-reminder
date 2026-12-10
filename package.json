@@ -1,7 +1,7 @@
 {
   "name": "dsh-session-reminder",
-  "version": "1.0.0",
-  "description": "Left-sidebar reminder for DeepSeek Harness: a blue count of running sessions and a green count of finished-but-unread sessions, with one page to open them.",
+  "version": "1.1.0",
+  "description": "Left-sidebar reminder for DeepSeek Harness: one count of running conversations and one of conversations that finished while you were elsewhere, painted on the bell and on every Workspace row, with one page to open them.",
   "type": "module",
   "license": "MIT",
   "author": "dsh-session-reminder contributors",
@@ -20,7 +20,9 @@
     "session",
     "reminder",
     "notification",
-    "sidebar"
+    "sidebar",
+    "workspace",
+    "subagent"
   ],
   "engines": {
     "dsh": ">=0.2.1-rc.1 <0.3.0"
