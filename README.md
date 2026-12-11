@@ -1,11 +1,11 @@
 # dsh-session-reminder
 
-Two counters in the DeepSeek Harness left sidebar, so you can tell at a glance what is still running and what finished while you were somewhere else. A conversation counts once, however many subagents carry it out, and the same two counts ride on every Workspace row.
+Two counters in the DeepSeek Harness left sidebar, so you can tell at a glance what is still running and what finished while you were somewhere else. A conversation counts once, however many subagents carry it out, its green count stays until you open it, and the same two counts ride on every Workspace row.
 
 | Badge | Position on the bell | Meaning |
 |---|---|---|
 | 🔵 Blue circle | top-right | Complete sessions currently running (including one waiting for approval, an answer, or plan review) |
-| 🟩 Green rounded square | bottom-right | Complete sessions that finished and are still unread |
+| 🟩 Green rounded square | bottom-right | Complete sessions that finished and are still unread; the count stays until you open the conversation |
 
 A zero count hides its badge; counts above 9 show `9+`. When nothing is running but finished sessions are waiting, the green badge moves to the top-right so it is not hidden under an empty slot.
 
@@ -18,9 +18,10 @@ Each row is a complete session: its title, folder and finish time come from the 
 ## What counts
 
 - **Running** — the conversation is running, parked on a pending interaction (approval, question, plan review), or one of its subagents still is. A conversation whose root paused while a child works stays running.
-- **Finished, unread** — the conversation's own completion-unread fact, the same one behind the green "done" dot on its Session row. The conversation you are currently viewing does not count, so answering in a session that finishes under you never leaves a stale reminder.
-- **One reminder per conversation** — subagent Sessions are implementation detail: the plugin follows their parent links to the root conversation and folds them into it, the way the sidebar tree reports them under their parent's row. A child's own unread state is deliberately ignored, because a child stops after every delegation and trusting it would leave the conversation unread for good.
-- **Clearing** — opening a finished conversation marks it read and its reminder goes away with it. A conversation that awaits your answer stays until you respond.
+- **Finished, unread** — any Session of the conversation that stopped while it was not the view on screen. That is the host's own completion-unread fact, the same one behind the green "done" dot on a Session row, folded to the conversation. The conversation you are currently viewing never counts.
+- **It stays** — a finished conversation keeps its green count until you open it, so a background finish cannot disappear just because the conversation's own row was read first. The count is per page session: a reload starts from nothing, and the next stop lights it again.
+- **One reminder per conversation** — subagent Sessions are implementation detail: the plugin follows their parent links to the root conversation and folds them into it, the way the sidebar tree reports them under their parent's row. A child that stops lights its conversation once, never a row of its own.
+- **Clearing** — opening the conversation (its root on screen) marks everything shown so far as seen and drops its green count. A conversation that awaits your answer stays until you respond.
 
 ## Install
 
@@ -56,13 +57,15 @@ Tested against DSH Web `0.2.1-rc.2`; `engines.dsh` declares `>=0.2.1-rc.1 <0.3.0
 
 ## 中文说明
 
-左侧栏铃铛上的两枚徽标：**蓝色圆形**是正在进行中的「完整会话」数（含等待审批 / 等待回答 / 计划待审），**绿色圆角方形**是已完成但还没打开查看的会话数。数量为 0 时徽标隐藏，超过 9 显示 `9+`；只剩已完成会话时，绿色徽标会移到右上角。
+左侧栏铃铛上的两枚徽标：**蓝色圆形**是正在进行中的「完整会话」数（含等待审批 / 等待回答 / 计划待审），**绿色圆角方形**是已完成但还没打开查看的会话数，会一直保留到你打开那个会话为止。数量为 0 时徽标隐藏，超过 9 显示 `9+`；只剩已完成会话时，绿色徽标会移到右上角。
 
-一个会话只算一次：即使它把工作拆给多个子智能体执行，也只在提醒里占一行、只加一个数。行的标题、目录、时间取自根会话，进行中时行尾会注明有几个子智能体在工作（如「3 个子智能体」），点开进入根会话。已完成状态只认根会话自己的「未读」事实，所以打开会话提醒就消失，不会被更早结束的子会话卡住；等待你回应的会话会一直留着。
+一个会话只算一次：即使它把工作拆给多个子智能体执行，也只在提醒里占一行、只加一个数。行的标题、目录、时间取自根会话，进行中时行尾会注明有几个子智能体在工作（如「3 个子智能体」），点开进入根会话。
+
+「已完成」的口径：会话里**任何一个**智能体（根会话或子智能体）在你没看着它的时候结束，这个会话就记一次绿色，并一直留着，直到你亲手打开这个会话为止——所以你正开着的会话结束不会打扰你，而先被读过的根会话也不会让后台子智能体的收尾悄悄消失。绿色是页面内的状态：刷新页面会从头开始，之后再有会话结束会重新点亮。打开会话即清零，之后再结束会再次点亮。
 
 同样的两枚数字也画在浏览区每个工作区文件夹行后面，一眼看出哪个目录有活在跑、有未读的收尾。
 
-点铃铛打开提醒页，按「进行中」和「已完成，待查看」分组列出会话，点任意一行直接打开该会话。你正停留在某个会话里时它结束，不算未读提醒。
+点铃铛打开提醒页，按「进行中」和「已完成，待查看」分组列出会话，点任意一行直接打开该会话。
 
 安装（GitHub 直装，无需构建）：
 

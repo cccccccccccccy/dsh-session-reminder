@@ -2,14 +2,15 @@
  * Session reminder — Client half.
  *
  * One global panel in the left sidebar: a bell with two separate badges —
- * a blue round badge for Sessions that are still running, and a green square
- * badge for Sessions that stopped while the user was elsewhere (the Session
- * Controller's `completionUnread` fact, the same fact behind the green "done"
- * dot on a Session row). The panel page lists both groups with matching
- * symbols and opens a Session on click.
+ * a blue round badge for conversations that are still running, and a green
+ * square badge for conversations that finished while the user was elsewhere.
+ * The green count is built from the Session Controller's `completionUnread`
+ * fact (the same one behind the green "done" dot on a Session row) and is kept
+ * until the conversation is opened. The panel page lists both groups with
+ * matching symbols and opens a conversation on click.
  *
  * The same two counts are also projected onto every Workspace row in the
- * browsing region: a Workspace whose Sessions are running, or finished and
+ * browsing region: a Workspace whose conversations are running, or finished and
  * unread, carries the matching badge beside its folder name. The browsing
  * region ships no Workspace-row seat, so that half decorates the rendered row
  * element from a headless sidebar-foot occupant instead of a slot.
@@ -18,7 +19,8 @@
  * delegates to subagents is one row, because its children are implementation
  * detail of that conversation (the sidebar tree keeps them out of its rows the
  * same way). Their status still feeds the row, so a conversation whose root
- * paused while a child works stays in the running group.
+ * paused while a child works stays in the running group, and a child that stops
+ * outside the view still lights the conversation's green count.
  *
  * Data arrives through the framework's standard props:
  * `useSessions` (Host catalog rows and their lineage) and `useSessionStatus`
@@ -225,13 +227,51 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Reminder state that outlives one render: which stops the user has
+     * already been shown.
+     *
+     * The host's per-Session unread fact says a stop happened outside the main
+     * view, but not when: a child keeps its prompt time, and its unread flag
+     * stays true until that child runs again. So the plugin numbers the stops
+     * it observes (a monotonic tick per newly unread Session) and remembers,
+     * per conversation, the highest tick the user has already seen. A finished
+     * conversation therefore keeps its green count until the conversation
+     * itself is opened, which is what "finished, unread" means here.
+     */
+    const lastUnread = new Map();
+    const stopTickOf = new Map();
+    const seenTickOf = new Map();
+    let stopTick = 0;
+
+    /** Number every newly unread Session; idempotent, so any consumer may call it. */
+    function observeStops(statuses) {
+      for (const [id, status] of statuses) {
+        const unread = status.completionUnread === true;
+        if (lastUnread.get(id) === unread) continue;
+        lastUnread.set(id, unread);
+        if (!unread) {
+          stopTickOf.delete(id);
+          continue;
+        }
+        stopTick += 1;
+        stopTickOf.set(id, stopTick);
+      }
+      for (const id of lastUnread.keys()) {
+        if (statuses.has(id)) continue;
+        lastUnread.delete(id);
+        stopTickOf.delete(id);
+      }
+    }
+
+    /**
      * Fold every known Session into the complete Session that owns it.
      *
      * Membership reaches children discovered through a subagent catalog, so
-     * their activity still feeds the root's facts; only a root the catalog lists
+     * their stops still light the conversation; only a root the catalog lists
      * becomes a reminder, because that is the row the user can open.
      */
     function completeSessions(list, statuses) {
+      observeStops(statuses);
       const byId = typeof list?.byId === 'object' && list.byId !== null ? list.byId : {};
       const listed = new Set(Array.isArray(list?.ids) ? list.ids : []);
       const members = new Map();
@@ -259,24 +299,27 @@ window.__ModuleLoader__.load({
      * One complete Session's reminder facts: its own row's identity and time,
      * its lineage's pending request, and activity folded from every member.
      *
-     * `unread` stays the root's own fact, the same one behind the green "done"
-     * dot on its sidebar row: a child stops after every delegation, so counting
-     * a child's unread state would leave the conversation looking unread for
-     * good.
+     * `memberStopTick` is the newest stop any member of the conversation has
+     * shown, and `mainRetained` says whether the conversation is the one on
+     * screen right now — together they decide the finished group.
      */
     function completeSessionFacts(root, members, summary, byId, statuses) {
       let updatedAt = typeof summary.updatedAt === 'number' ? summary.updatedAt : 0;
       let active = false;
       let activeChildren = 0;
+      let mainRetained = false;
+      let memberStopTick = 0;
       let pending;
       let pendingRank = -1;
-      let unread = false;
       for (const id of members) {
         const isRoot = id === root;
         const row = byId[id];
-        if (row !== undefined && typeof row.updatedAt === 'number' && row.updatedAt > updatedAt) {
-          updatedAt = row.updatedAt;
+        if (row !== undefined) {
+          if (typeof row.updatedAt === 'number' && row.updatedAt > updatedAt) updatedAt = row.updatedAt;
+          if ((row.retainedBy?.mainView ?? 0) > 0) mainRetained = true;
         }
+        const tick = stopTickOf.get(id) ?? 0;
+        if (tick > memberStopTick) memberStopTick = tick;
         const status = statuses.get(id);
         if (status === undefined) continue;
         const memberActive = isActive(status);
@@ -284,7 +327,6 @@ window.__ModuleLoader__.load({
           active = true;
           if (!isRoot) activeChildren += 1;
         }
-        if (isRoot) unread = status.completionUnread === true && !memberActive;
         const interaction = status.pendingInteraction;
         if (interaction !== undefined) {
           const rank = pendingWeight(interaction.kind) * 2 + (isRoot ? 1 : 0);
@@ -301,24 +343,48 @@ window.__ModuleLoader__.load({
         updatedAt,
         active,
         activeChildren,
+        mainRetained,
+        memberStopTick,
         pending,
-        unread,
+      };
+    }
+
+    /**
+     * Reminder state for one conversation, including the acknowledgement its
+     * open performs.
+     *
+     * Opening the conversation (its root retained as the main view) marks every
+     * stop shown so far as seen, so green lasts until then and goes away when
+     * it happens. The write is monotonic and idempotent, which lets any
+     * consumer perform it during derivation.
+     */
+    function conversationState(facts) {
+      const seen = seenTickOf.get(facts.id) ?? 0;
+      if (facts.mainRetained && facts.memberStopTick > seen) {
+        seenTickOf.set(facts.id, facts.memberStopTick);
+      }
+      const finished = !facts.active && !facts.mainRetained
+        && facts.memberStopTick > (seenTickOf.get(facts.id) ?? 0);
+      return {
+        ...facts,
+        finished,
         status: {
-          running: active,
-          pendingInteraction: pending,
-          completionUnread: unread && !active,
+          running: facts.active,
+          pendingInteraction: facts.pending,
+          completionUnread: finished,
         },
       };
     }
 
-    /** Split complete Sessions into the running and finished-but-unread groups. */
+    /** Split complete Sessions into the running and finished groups. */
     function reminderGroups(list, statuses) {
       const { byRoot } = completeSessions(list, statuses);
       const running = [];
       const finished = [];
       for (const facts of byRoot.values()) {
-        if (isActive(facts.status)) running.push(facts);
-        else if (facts.unread) finished.push(facts);
+        const row = conversationState(facts);
+        if (isActive(row.status)) running.push(row);
+        else if (row.finished) finished.push(row);
       }
       const newestFirst = (left, right) => right.updatedAt - left.updatedAt;
       running.sort(newestFirst);
@@ -577,9 +643,10 @@ window.__ModuleLoader__.load({
      *
      * Counts follow the same fold as the sidebar bell and the reminder page:
      * `running`/`pendingInteraction` (a pending interaction keeps its Session
-     * running) and `completionUnread` belong to the conversation, and a
-     * Workspace's subagent children never add a second count. Archived Sessions
-     * stay out, so a count never disagrees with the tree the user can see.
+     * running) and the finished group belong to the conversation, a Workspace's
+     * subagent children never add a second count, and green stays until the
+     * conversation is opened. Archived Sessions stay out, so a count never
+     * disagrees with the tree the user can see.
      */
     function workspaceCounts(items, list, statuses, archivedIds) {
       const archived = new Set(Array.isArray(archivedIds) ? archivedIds : []);
@@ -597,8 +664,9 @@ window.__ModuleLoader__.load({
           seen.add(root);
           const facts = byRoot.get(root);
           if (facts === undefined) continue;
-          if (isActive(facts.status)) running += 1;
-          else if (facts.unread) finished += 1;
+          const state = conversationState(facts);
+          if (isActive(state.status)) running += 1;
+          else if (state.finished) finished += 1;
         }
         if (running > 0 || finished > 0) {
           counts.set(String(workspace.workspaceId), { running, finished });

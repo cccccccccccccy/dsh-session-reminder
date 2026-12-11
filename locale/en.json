@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Session Reminders",
-    "description": "A live count in the left sidebar of complete Sessions that are running, and of Sessions that finished while you were elsewhere: a conversation stays one reminder however many subagents carry it out, with one page to open them."
+    "description": "A live count in the left sidebar of complete Sessions that are running, and of Sessions that finished while you were elsewhere: a conversation stays one reminder however many subagents carry it out, and a finished reminder stays until you open that conversation."
   }
 }

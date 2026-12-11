@@ -1,7 +1,7 @@
 {
   "name": "dsh-session-reminder",
-  "version": "1.1.0",
-  "description": "Left-sidebar reminder for DeepSeek Harness: one count of running conversations and one of conversations that finished while you were elsewhere, painted on the bell and on every Workspace row, with one page to open them.",
+  "version": "1.2.0",
+  "description": "Left-sidebar reminder for DeepSeek Harness: one count of running conversations and one of conversations that finished while you were elsewhere, kept until you open them, painted on the bell and on every Workspace row.",
   "type": "module",
   "license": "MIT",
   "author": "dsh-session-reminder contributors",
