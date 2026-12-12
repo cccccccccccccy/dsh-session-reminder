@@ -48,7 +48,7 @@ window.__ModuleLoader__.load({
       emptyActive: '没有正在运行的会话',
       emptyCompleted: '没有待查看的已完成会话',
       emptyHint: '当有会话正在运行，或有会话在你离开时完成，这里就会列出它们。',
-      hint: '一个会话只占一行。已完成的提醒会一直留到你打开它；需要你回应的会话会留到你回应为止。',
+      hint: '一个会话只占一行。已完成的提醒会一直留着，直到你在“已完成，待查看”里点开它；需要你回应的会话会留到你回应为止。',
       statusRunning: '进行中',
       statusApproval: '等待审批',
       statusQuestion: '等待回答',
@@ -59,6 +59,22 @@ window.__ModuleLoader__.load({
       folderRunning: '{n} 个会话进行中',
       folderCompleted: '{n} 个会话已完成待查看',
       subagents: '{n} 个子智能体',
+      soundTitle: '会话结束铃声',
+      soundHint: '会话结束时播放提示音；开关和铃声记在这个浏览器里。',
+      soundOn: '开启',
+      soundOff: '关闭',
+      soundRing: '铃声',
+      soundPreview: '试听',
+      ringChime: '清脆双音',
+      ringTriad: '三连音',
+      ringArpeggio: '上行琶音',
+      ringBell: '钟声',
+      ringKnock: '木质敲击',
+      ringAlert: '电子提示',
+      ringSoft: '柔和提示',
+      ringRise: '上行双音',
+      ringPentatonic: '五声音阶',
+      ringDrops: '水滴',
       rowOpen: '打开会话：{title}',
       timeJustNow: '刚刚',
       timeMinutesAgo: '{n} 分钟前',
@@ -78,7 +94,7 @@ window.__ModuleLoader__.load({
       emptyActive: 'No session is running',
       emptyCompleted: 'No finished session awaits review',
       emptyHint: 'Sessions appear here while they run, and when they finish while you are elsewhere.',
-      hint: 'One conversation is one row. A finished reminder stays until you open it; a conversation that awaits your answer stays until you respond.',
+      hint: 'One conversation is one row. A finished reminder stays until you open it from the Finished group; a conversation that awaits your answer stays until you respond.',
       statusRunning: 'Running',
       statusApproval: 'Waiting for approval',
       statusQuestion: 'Waiting for your answer',
@@ -89,6 +105,22 @@ window.__ModuleLoader__.load({
       folderRunning: '{n} running',
       folderCompleted: '{n} finished, unread',
       subagents: '{n} subagents',
+      soundTitle: 'Finish sound',
+      soundHint: 'Plays a ring when a conversation finishes; the switch and ring are stored in this browser.',
+      soundOn: 'On',
+      soundOff: 'Off',
+      soundRing: 'Ring',
+      soundPreview: 'Preview',
+      ringChime: 'Bright chime',
+      ringTriad: 'Triad',
+      ringArpeggio: 'Rising arpeggio',
+      ringBell: 'Bell',
+      ringKnock: 'Wood knocks',
+      ringAlert: 'Alert beeps',
+      ringSoft: 'Soft tone',
+      ringRise: 'Two notes up',
+      ringPentatonic: 'Pentatonic',
+      ringDrops: 'Water drops',
       rowOpen: 'Open session: {title}',
       timeJustNow: 'just now',
       timeMinutesAgo: '{n} min ago',
@@ -131,6 +163,23 @@ window.__ModuleLoader__.load({
 .smr-empty{margin:0 12px;padding:14px 12px;border:1px dashed var(--dsw-alias-border-l1);border-radius:10px;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px}
 .smr-emptyTop{margin:18px 0 0}
 .smr-hint{margin:26px 12px 0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
+.smr-sound{margin:26px 12px 0;padding:14px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px}
+.smr-soundTitle{margin:0 0 10px;font-size:13px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-secondary)}
+.smr-soundRow{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.smr-soundRow+.smr-soundRow{margin-top:10px}
+.smr-soundLabel{color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px}
+.smr-switch{display:inline-flex;align-items:center;gap:8px;padding:2px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;font-size:13px;line-height:20px;cursor:pointer}
+.smr-switchTrack{position:relative;box-sizing:border-box;width:34px;height:20px;border-radius:10px;background:color-mix(in oklab,var(--dsw-alias-label-primary) 20%,transparent);transition:background .12s}
+.smr-switch[data-on] .smr-switchTrack{background:var(--dsw-alias-state-success-primary)}
+.smr-switchKnob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .12s}
+.smr-switch[data-on] .smr-switchKnob{transform:translateX(14px)}
+.smr-switch:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
+.smr-select{height:26px;padding:0 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:inherit;font:inherit;font-size:13px}
+.smr-select:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
+.smr-preview{height:26px;padding:0 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.smr-preview:hover{background:color-mix(in oklab,var(--dsw-alias-label-primary) 6%,transparent)}
+.smr-preview:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
+.smr-soundHint{margin:10px 0 0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
 .smr-glyph{position:relative;display:inline-flex;align-items:center;justify-content:center}
 .smr-badge{position:absolute;right:-6px;box-sizing:border-box;min-width:13px;height:13px;padding:0 3px;color:#fff;font-size:9px;font-weight:600;line-height:13px;font-variant-numeric:tabular-nums;text-align:center;box-shadow:0 0 0 1.5px var(--dsw-specific-sidebar-fill)}
 .smr-badge[data-kind=running]{top:-6px;border-radius:7px;background:var(--dsw-alias-state-business-primary)}
@@ -227,39 +276,275 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Reminder state that outlives one render: which stops the user has
-     * already been shown.
+     * Reminder state that outlives one render.
      *
-     * The host's per-Session unread fact says a stop happened outside the main
-     * view, but not when: a child keeps its prompt time, and its unread flag
-     * stays true until that child runs again. So the plugin numbers the stops
-     * it observes (a monotonic tick per newly unread Session) and remembers,
-     * per conversation, the highest tick the user has already seen. A finished
-     * conversation therefore keeps its green count until the conversation
-     * itself is opened, which is what "finished, unread" means here.
+     * A stop is a Session that was running and is not any more, or one the Host
+     * reports as newly unread. The plugin numbers every stop it observes and
+     * remembers, per conversation, the tick the user already cleared from the
+     * reminder page. Nothing else clears it — being on screen is not an
+     * acknowledgement — so a conversation can finish while the user is in
+     * another app and still keep its green count.
      */
+    const lastRunning = new Map();
     const lastUnread = new Map();
     const stopTickOf = new Map();
     const seenTickOf = new Map();
     let stopTick = 0;
+    let primed = false;
+    let pendingFinishes = 0;
+    const lastActiveOf = new Map();
+    let revision = 0;
+    const revisionListeners = new Set();
 
-    /** Number every newly unread Session; idempotent, so any consumer may call it. */
+    /** Bump the shared revision so every consumer rereads module state. */
+    function publishRevision() {
+      revision += 1;
+      for (const listener of revisionListeners) listener();
+    }
+
+    function subscribeRevision(listener) {
+      revisionListeners.add(listener);
+      return () => revisionListeners.delete(listener);
+    }
+
+    function revisionSnapshot() {
+      return revision;
+    }
+
+    /** Reread module state (acknowledgements, sound settings) on change. */
+    function useRevision() {
+      return React.useSyncExternalStore(subscribeRevision, revisionSnapshot, revisionSnapshot);
+    }
+
+    /**
+     * Number every stop the status snapshot shows; idempotent, so any consumer
+     * may call it. The first snapshot only establishes a baseline: stops from
+     * before this page opened are not new reminders.
+     * @returns how many stops this call discovered.
+     */
     function observeStops(statuses) {
+      const first = !primed;
+      primed = true;
+      let stops = 0;
       for (const [id, status] of statuses) {
+        const running = status.running === true;
         const unread = status.completionUnread === true;
-        if (lastUnread.get(id) === unread) continue;
+        const wasRunning = lastRunning.get(id);
+        const wasUnread = lastUnread.get(id);
+        lastRunning.set(id, running);
         lastUnread.set(id, unread);
-        if (!unread) {
-          stopTickOf.delete(id);
+        if (first) {
+          // Unread facts that survived a plugin reload stay reminders; they are
+          // not new, so they never ring.
+          if (unread) {
+            stopTick += 1;
+            stopTickOf.set(id, stopTick);
+          }
           continue;
         }
-        stopTick += 1;
-        stopTickOf.set(id, stopTick);
+        if ((wasRunning === true && !running) || (wasUnread !== true && unread)) {
+          stopTick += 1;
+          stopTickOf.set(id, stopTick);
+          stops += 1;
+        }
       }
-      for (const id of lastUnread.keys()) {
+      for (const id of lastRunning.keys()) {
         if (statuses.has(id)) continue;
+        lastRunning.delete(id);
         lastUnread.delete(id);
         stopTickOf.delete(id);
+      }
+      return stops;
+    }
+
+    /** Clear one conversation's finished reminder up to the stop it showed. */
+    function acknowledge(row) {
+      if (typeof row !== 'object' || row === null) return;
+      const tick = typeof row.memberStopTick === 'number' ? row.memberStopTick : 0;
+      if (tick <= (seenTickOf.get(row.id) ?? 0)) return;
+      seenTickOf.set(row.id, tick);
+      publishRevision();
+    }
+
+    /**
+     * Ring once per batch of conversations that stopped running.
+     *
+     * Children stopping mid-flight redraw the green count but stay quiet; the
+     * chime follows the conversation itself, which is what "it finished" means
+     * to the user.
+     */
+    function ringPendingFinish() {
+      if (pendingFinishes === 0) return;
+      pendingFinishes = 0;
+      if (sound.on) playRing(sound.ring);
+    }
+
+    // --- Finish sound -------------------------------------------------------
+
+    /** Ring definitions: short Web Audio phrases, so the bundle ships no audio. */
+    const RINGS = [
+      {
+        id: 'chime',
+        label: 'ringChime',
+        notes: [
+          { at: 0, dur: 0.4, freq: 880, gain: 0.16 },
+          { at: 0.16, dur: 0.55, freq: 1318.5, gain: 0.14 },
+        ],
+      },
+      {
+        id: 'triad',
+        label: 'ringTriad',
+        notes: [
+          { at: 0, dur: 0.28, freq: 659.25, gain: 0.14 },
+          { at: 0.1, dur: 0.28, freq: 783.99, gain: 0.14 },
+          { at: 0.2, dur: 0.36, freq: 1046.5, gain: 0.14 },
+        ],
+      },
+      {
+        id: 'arpeggio',
+        label: 'ringArpeggio',
+        notes: [
+          { at: 0, dur: 0.3, freq: 523.25, gain: 0.12 },
+          { at: 0.08, dur: 0.3, freq: 659.25, gain: 0.12 },
+          { at: 0.16, dur: 0.3, freq: 783.99, gain: 0.12 },
+          { at: 0.24, dur: 0.44, freq: 1046.5, gain: 0.12 },
+        ],
+      },
+      {
+        id: 'bell',
+        label: 'ringBell',
+        notes: [
+          { at: 0, dur: 1, freq: 1046.5, gain: 0.13 },
+          { at: 0, dur: 0.7, freq: 1568, gain: 0.05 },
+          { at: 0, dur: 0.5, freq: 2093, gain: 0.03, type: 'triangle' },
+        ],
+      },
+      {
+        id: 'knock',
+        label: 'ringKnock',
+        notes: [
+          { at: 0, dur: 0.09, freq: 220, gain: 0.16, type: 'triangle' },
+          { at: 0.13, dur: 0.09, freq: 180, gain: 0.15, type: 'triangle' },
+          { at: 0.26, dur: 0.12, freq: 200, gain: 0.14, type: 'triangle' },
+        ],
+      },
+      {
+        id: 'alert',
+        label: 'ringAlert',
+        notes: [
+          { at: 0, dur: 0.13, freq: 988, gain: 0.07, type: 'square' },
+          { at: 0.18, dur: 0.13, freq: 988, gain: 0.07, type: 'square' },
+          { at: 0.36, dur: 0.22, freq: 1318.5, gain: 0.06, type: 'square' },
+        ],
+      },
+      {
+        id: 'soft',
+        label: 'ringSoft',
+        notes: [
+          { at: 0, dur: 0.7, freq: 523.25, gain: 0.1, type: 'triangle' },
+          { at: 0.06, dur: 0.7, freq: 659.25, gain: 0.06, type: 'triangle' },
+        ],
+      },
+      {
+        id: 'rise',
+        label: 'ringRise',
+        notes: [
+          { at: 0, dur: 0.2, freq: 587.33, gain: 0.14 },
+          { at: 0.15, dur: 0.45, freq: 880, gain: 0.14 },
+        ],
+      },
+      {
+        id: 'pentatonic',
+        label: 'ringPentatonic',
+        notes: [
+          { at: 0, dur: 0.3, freq: 523.25, gain: 0.12 },
+          { at: 0.09, dur: 0.3, freq: 587.33, gain: 0.12 },
+          { at: 0.18, dur: 0.3, freq: 659.25, gain: 0.12 },
+          { at: 0.27, dur: 0.3, freq: 783.99, gain: 0.12 },
+          { at: 0.36, dur: 0.45, freq: 880, gain: 0.12 },
+        ],
+      },
+      {
+        id: 'drops',
+        label: 'ringDrops',
+        notes: [
+          { at: 0, dur: 0.16, freq: 1318.5, gain: 0.1 },
+          { at: 0.1, dur: 0.18, freq: 1046.5, gain: 0.09 },
+          { at: 0.2, dur: 0.22, freq: 783.99, gain: 0.08 },
+          { at: 0.32, dur: 0.3, freq: 587.33, gain: 0.07 },
+        ],
+      },
+    ];
+
+    const RING_STORE = 'dsh-session-reminder/sound';
+
+    /** Stored preference: whether to ring, and which ring. */
+    function loadSound() {
+      const fallback = { on: true, ring: RINGS[0].id };
+      try {
+        const raw = window.localStorage.getItem(RING_STORE);
+        if (typeof raw !== 'string' || raw.length === 0) return fallback;
+        const parsed = JSON.parse(raw);
+        return {
+          on: parsed?.on !== false,
+          ring: RINGS.some((ring) => ring.id === parsed?.ring) ? parsed.ring : fallback.ring,
+        };
+      } catch {
+        return fallback;
+      }
+    }
+
+    let sound = loadSound();
+    let audio;
+
+    function saveSound(next) {
+      sound = next;
+      try {
+        window.localStorage.setItem(RING_STORE, JSON.stringify(next));
+      } catch {
+        // A browser that refuses storage still keeps the choice for this page.
+      }
+      publishRevision();
+    }
+
+    /** Create or resume the shared context; browsers start it suspended. */
+    function audioContext() {
+      try {
+        if (audio === undefined) {
+          const Ctor = window.AudioContext ?? window.webkitAudioContext;
+          if (Ctor === undefined) return undefined;
+          audio = new Ctor();
+        }
+        if (audio.state === 'suspended') void audio.resume();
+        return audio;
+      } catch {
+        return undefined;
+      }
+    }
+
+    /** Play one ring by id, scheduling every note from one context. */
+    function playRing(id) {
+      const context = audioContext();
+      if (context === undefined) return;
+      const ring = RINGS.find((candidate) => candidate.id === id) ?? RINGS[0];
+      const start = context.currentTime + 0.03;
+      for (const note of ring.notes) {
+        try {
+          const oscillator = context.createOscillator();
+          const envelope = context.createGain();
+          const at = start + note.at;
+          oscillator.type = note.type ?? 'sine';
+          oscillator.frequency.setValueAtTime(note.freq, at);
+          envelope.gain.setValueAtTime(0.0001, at);
+          envelope.gain.exponentialRampToValueAtTime(note.gain ?? 0.15, at + 0.015);
+          envelope.gain.exponentialRampToValueAtTime(0.0001, at + note.dur);
+          oscillator.connect(envelope);
+          envelope.connect(context.destination);
+          oscillator.start(at);
+          oscillator.stop(at + note.dur + 0.02);
+        } catch {
+          // A browser that refuses scheduling must not break the reminder.
+        }
       }
     }
 
@@ -292,31 +577,34 @@ window.__ModuleLoader__.load({
         if (summary === undefined || summary.blank === true) continue;
         byRoot.set(root, completeSessionFacts(root, group, summary, byId, statuses));
       }
+      for (const root of lastActiveOf.keys()) {
+        if (!byRoot.has(root)) lastActiveOf.delete(root);
+      }
+      for (const [root, facts] of byRoot) {
+        const previous = lastActiveOf.get(root);
+        lastActiveOf.set(root, facts.active);
+        if (previous === true && !facts.active) pendingFinishes += 1;
+      }
       return { byId, byRoot };
     }
 
     /**
      * One complete Session's reminder facts: its own row's identity and time,
-     * its lineage's pending request, and activity folded from every member.
-     *
-     * `memberStopTick` is the newest stop any member of the conversation has
-     * shown, and `mainRetained` says whether the conversation is the one on
-     * screen right now — together they decide the finished group.
+     * its lineage's pending request, activity folded from every member, and the
+     * newest stop shown anywhere in the conversation.
      */
     function completeSessionFacts(root, members, summary, byId, statuses) {
       let updatedAt = typeof summary.updatedAt === 'number' ? summary.updatedAt : 0;
       let active = false;
       let activeChildren = 0;
-      let mainRetained = false;
       let memberStopTick = 0;
       let pending;
       let pendingRank = -1;
       for (const id of members) {
         const isRoot = id === root;
         const row = byId[id];
-        if (row !== undefined) {
-          if (typeof row.updatedAt === 'number' && row.updatedAt > updatedAt) updatedAt = row.updatedAt;
-          if ((row.retainedBy?.mainView ?? 0) > 0) mainRetained = true;
+        if (row !== undefined && typeof row.updatedAt === 'number' && row.updatedAt > updatedAt) {
+          updatedAt = row.updatedAt;
         }
         const tick = stopTickOf.get(id) ?? 0;
         if (tick > memberStopTick) memberStopTick = tick;
@@ -343,27 +631,20 @@ window.__ModuleLoader__.load({
         updatedAt,
         active,
         activeChildren,
-        mainRetained,
         memberStopTick,
         pending,
       };
     }
 
     /**
-     * Reminder state for one conversation, including the acknowledgement its
-     * open performs.
+     * Reminder state for one conversation.
      *
-     * Opening the conversation (its root retained as the main view) marks every
-     * stop shown so far as seen, so green lasts until then and goes away when
-     * it happens. The write is monotonic and idempotent, which lets any
-     * consumer perform it during derivation.
+     * Only clearing the row in the Finished group acknowledges a stop; being on
+     * screen does not, so a conversation that finishes while the user is in
+     * another app keeps its green count until they clear it there.
      */
     function conversationState(facts) {
-      const seen = seenTickOf.get(facts.id) ?? 0;
-      if (facts.mainRetained && facts.memberStopTick > seen) {
-        seenTickOf.set(facts.id, facts.memberStopTick);
-      }
-      const finished = !facts.active && !facts.mainRetained
+      const finished = !facts.active
         && facts.memberStopTick > (seenTickOf.get(facts.id) ?? 0);
       return {
         ...facts,
@@ -414,7 +695,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ReminderRow({ row, t, openSession, now }) {
+    function ReminderRow({ row, grouped, t, openSession, now }) {
       const presentation = statusPresentation(row.status, t);
       const meta = [presentation.label];
       const folder = folderName(row.cwd);
@@ -429,7 +710,10 @@ window.__ModuleLoader__.load({
           className: 'smr-row',
           title: typeof row.cwd === 'string' ? row.cwd : undefined,
           'aria-label': t('rowOpen', { title: row.title }),
-          onClick: () => openSession(row.id),
+          onClick: () => {
+            if (grouped === 'finished') acknowledge(row);
+            openSession(row.id);
+          },
         },
         h('span', { className: 'smr-dot', 'data-tone': presentation.tone, 'aria-hidden': 'true' }),
         h(
@@ -486,9 +770,67 @@ window.__ModuleLoader__.load({
           ? h(
               'div',
               { className: 'smr-list' },
-              rows.map((row) => h(ReminderRow, { key: row.id, row, t, openSession, now })),
+              rows.map((row) => h(ReminderRow, { key: row.id, row, grouped: kind, t, openSession, now })),
             )
           : h('div', { className: 'smr-empty' }, emptyText),
+      );
+    }
+
+    /** The finish-sound row: a switch, a ring choice, and a preview. */
+    function SoundSettings({ t }) {
+      const revision = useRevision();
+      void revision;
+      const enabled = sound.on;
+      const ringId = sound.ring;
+      return h(
+        'section',
+        { className: 'smr-sound', 'aria-label': t('soundTitle') },
+        h('h2', { className: 'smr-soundTitle' }, t('soundTitle')),
+        h(
+          'div',
+          { className: 'smr-soundRow' },
+          h(
+            'button',
+            {
+              type: 'button',
+              role: 'switch',
+              className: 'smr-switch',
+              'aria-checked': enabled ? 'true' : 'false',
+              'data-on': enabled ? '1' : undefined,
+              onClick: () => {
+                saveSound({ on: !enabled, ring: ringId });
+                if (!enabled) playRing(ringId);
+              },
+            },
+            h('span', { className: 'smr-switchTrack', 'aria-hidden': 'true' }, h('span', { className: 'smr-switchKnob' })),
+            h('span', null, enabled ? t('soundOn') : t('soundOff')),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'smr-soundRow' },
+          h('span', { className: 'smr-soundLabel' }, t('soundRing')),
+          h(
+            'select',
+            {
+              className: 'smr-select',
+              value: ringId,
+              'aria-label': t('soundRing'),
+              onChange: (event) => {
+                const next = event.target.value;
+                saveSound({ on: enabled, ring: next });
+                playRing(next);
+              },
+            },
+            RINGS.map((ring) => h('option', { key: ring.id, value: ring.id }, t(ring.label))),
+          ),
+          h(
+            'button',
+            { type: 'button', className: 'smr-preview', onClick: () => playRing(ringId) },
+            t('soundPreview'),
+          ),
+        ),
+        h('p', { className: 'smr-soundHint' }, t('soundHint')),
       );
     }
 
@@ -499,6 +841,7 @@ window.__ModuleLoader__.load({
       const useStatus = typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useEmptyStatus;
       const list = useList((state) => state);
       const statuses = useStatus((snapshot) => snapshot);
+      const revision = useRevision();
       const [now, setNow] = React.useState(() => Date.now());
 
       React.useEffect(() => {
@@ -506,11 +849,40 @@ window.__ModuleLoader__.load({
         return () => window.clearInterval(timer);
       }, []);
 
-      const groups = React.useMemo(() => reminderGroups(list, statuses), [list, statuses]);
+      const groups = React.useMemo(() => reminderGroups(list, statuses), [list, statuses, revision]);
       const running = groups.running;
       const finished = groups.finished;
       const loading = list.phase !== 'ready' && running.length === 0 && finished.length === 0;
       const hasRows = running.length + finished.length > 0;
+      const body = loading
+        ? h('div', { className: 'smr-loading' }, t('loading'))
+        : hasRows
+          ? [
+              h(ReminderGroup, {
+                key: 'running',
+                kind: 'running',
+                heading: t('groupActive'),
+                count: running.length,
+                rows: running,
+                emptyText: t('emptyActive'),
+                t,
+                openSession,
+                now,
+              }),
+              h(ReminderGroup, {
+                key: 'finished',
+                kind: 'finished',
+                heading: t('groupCompleted'),
+                count: finished.length,
+                rows: finished,
+                emptyText: t('emptyCompleted'),
+                t,
+                openSession,
+                now,
+              }),
+              h('p', { key: 'hint', className: 'smr-hint' }, t('hint')),
+            ]
+          : h('div', { className: 'smr-empty smr-emptyTop' }, t('emptyHint'));
 
       return h(
         'section',
@@ -544,35 +916,8 @@ window.__ModuleLoader__.load({
                   )
                 : h('p', { className: 'smr-subtitle' }, t('subtitleClear')),
             ),
-            loading
-              ? h('div', { className: 'smr-loading' }, t('loading'))
-              : running.length + finished.length === 0
-                ? h('div', { className: 'smr-empty smr-emptyTop' }, t('emptyHint'))
-                : [
-                    h(ReminderGroup, {
-                      key: 'running',
-                      kind: 'running',
-                      heading: t('groupActive'),
-                      count: running.length,
-                      rows: running,
-                      emptyText: t('emptyActive'),
-                      t,
-                      openSession,
-                      now,
-                    }),
-                    h(ReminderGroup, {
-                      key: 'finished',
-                      kind: 'finished',
-                      heading: t('groupCompleted'),
-                      count: finished.length,
-                      rows: finished,
-                      emptyText: t('emptyCompleted'),
-                      t,
-                      openSession,
-                      now,
-                    }),
-                    h('p', { key: 'hint', className: 'smr-hint' }, t('hint')),
-                  ],
+            body,
+            h(SoundSettings, { key: 'sound', t }),
           ),
         ),
       );
@@ -585,9 +930,15 @@ window.__ModuleLoader__.load({
       const useStatus = typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useEmptyStatus;
       const list = useList((state) => state);
       const statuses = useStatus((snapshot) => snapshot);
-      const groups = React.useMemo(() => reminderGroups(list, statuses), [list, statuses]);
+      const revision = useRevision();
+      const groups = React.useMemo(() => reminderGroups(list, statuses), [list, statuses, revision]);
       const active = groups.running.length;
       const completed = groups.finished.length;
+
+      // One chime per batch of stops, never for the baseline this page opened on.
+      React.useEffect(() => {
+        ringPendingFinish();
+      }, [list, statuses, revision]);
       const badges = [];
       if (active > 0) {
         badges.push(
@@ -758,9 +1109,10 @@ window.__ModuleLoader__.load({
       const list = useList((state) => state);
       const statuses = useStatus((state) => state);
       const t = props.t;
+      const revision = useRevision();
       const counts = React.useMemo(
         () => workspaceCounts(snapshot?.items, list, statuses, snapshot?.archivedSessionIds),
-        [snapshot, list, statuses],
+        [snapshot, list, statuses, revision],
       );
 
       const paint = React.useRef(() => {});
@@ -848,6 +1200,20 @@ window.__ModuleLoader__.load({
             ReminderIcon,
           ),
         );
+
+        // Browsers create an AudioContext suspended until the first gesture:
+        // unlock it there so a later finish can ring while the user is elsewhere.
+        ctx.effect(() => {
+          const unlock = () => {
+            audioContext();
+          };
+          document.addEventListener('pointerdown', unlock, { once: true });
+          document.addEventListener('keydown', unlock, { once: true });
+          return () => {
+            document.removeEventListener('pointerdown', unlock);
+            document.removeEventListener('keydown', unlock);
+          };
+        }, 'session-reminder: audio unlock');
 
         // Headless: no pixels of its own, it only decorates the Workspace rows.
         ctx.slots.inject('sidebar.footer.action', () =>

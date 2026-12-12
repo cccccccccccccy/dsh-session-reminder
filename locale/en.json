@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Session Reminders",
-    "description": "A live count in the left sidebar of complete Sessions that are running, and of Sessions that finished while you were elsewhere: a conversation stays one reminder however many subagents carry it out, and a finished reminder stays until you open that conversation."
+    "description": "Left-sidebar counts of complete Sessions that are running and of those that finished: a conversation counts once, its green reminder stays until you clear it from the reminder page, and a selectable finish ring can play when it ends."
   }
 }
