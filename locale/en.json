@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Session Reminders",
-    "description": "Left-sidebar counts of complete Sessions that are running and of those that finished: a conversation counts once, its green reminder stays until you clear it from the reminder page, and a selectable finish ring can play when it ends."
+    "description": "Left-sidebar reminder for complete Sessions: waiting, running and finished counts on the bell, the reminder page and every Workspace row. A request needing your approval turns amber and rings twice; a finished reminder stays until you clear it, with selectable finish rings."
   }
 }

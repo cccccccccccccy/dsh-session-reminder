@@ -1,26 +1,27 @@
 /**
  * Session reminder — Client half.
  *
- * One global panel in the left sidebar: a bell with two separate badges —
- * a blue round badge for conversations that are still running, and a green
- * square badge for conversations that finished while the user was elsewhere.
- * The green count is built from the Session Controller's `completionUnread`
- * fact (the same one behind the green "done" dot on a Session row) and is kept
- * until the conversation is opened. The panel page lists both groups with
- * matching symbols and opens a conversation on click.
+ * One global panel in the left sidebar: a bell with three separate badges —
+ * an amber round badge for conversations waiting on the user (approval,
+ * question, plan review), a blue round badge for conversations that are still
+ * running, and a green square badge for conversations that finished. The green
+ * count is kept until the user clears its Finished row. The panel page lists
+ * the three groups with matching symbols and opens a conversation on click.
  *
- * The same two counts are also projected onto every Workspace row in the
- * browsing region: a Workspace whose conversations are running, or finished and
- * unread, carries the matching badge beside its folder name. The browsing
- * region ships no Workspace-row seat, so that half decorates the rendered row
- * element from a headless sidebar-foot occupant instead of a slot.
+ * The same counts are also projected onto every Workspace row in the browsing
+ * region: a Workspace whose conversations are waiting, running, or finished
+ * carries the matching badge beside its folder name. The browsing region ships
+ * no Workspace-row seat, so that half decorates the rendered row element from a
+ * headless sidebar-foot occupant instead of a slot.
  *
  * A reminder is per complete Session, not per agent: a conversation that
  * delegates to subagents is one row, because its children are implementation
  * detail of that conversation (the sidebar tree keeps them out of its rows the
  * same way). Their status still feeds the row, so a conversation whose root
- * paused while a child works stays in the running group, and a child that stops
- * outside the view still lights the conversation's green count.
+ * paused while a child works stays in the running group, a child asking for the
+ * user lifts the conversation into the waiting group, and a child that stops
+ * outside the view still lights the conversation's green count. A waiting
+ * conversation rings twice through the finish-sound machinery.
  *
  * Data arrives through the framework's standard props:
  * `useSessions` (Host catalog rows and their lineage) and `useSessionStatus`
@@ -42,13 +43,16 @@ window.__ModuleLoader__.load({
       subtitleClear: '当前没有需要留意的会话',
       statRunning: '{n} 个进行中',
       statFinished: '{n} 个已完成待查看',
+      statAttention: '{n} 个等待你回应',
       loading: '正在加载会话…',
       groupActive: '进行中',
       groupCompleted: '已完成，待查看',
+      groupAttention: '需要你回应',
       emptyActive: '没有正在运行的会话',
       emptyCompleted: '没有待查看的已完成会话',
-      emptyHint: '当有会话正在运行，或有会话在你离开时完成，这里就会列出它们。',
-      hint: '一个会话只占一行。已完成的提醒会一直留着，直到你在“已完成，待查看”里点开它；需要你回应的会话会留到你回应为止。',
+      emptyAttention: '没有等待你回应的会话',
+      emptyHint: '当有会话正在运行、需要你回应，或有会话完成时，这里就会列出它们。',
+      hint: '需要你回应的会话排在最上面。一个会话只占一行，已完成的提醒会一直留着，直到你在“已完成，待查看”里点开它。',
       statusRunning: '进行中',
       statusApproval: '等待审批',
       statusQuestion: '等待回答',
@@ -58,9 +62,11 @@ window.__ModuleLoader__.load({
       statusIdle: '空闲',
       folderRunning: '{n} 个会话进行中',
       folderCompleted: '{n} 个会话已完成待查看',
+      folderWaiting: '{n} 个会话等待你回应',
       subagents: '{n} 个子智能体',
-      soundTitle: '会话结束铃声',
-      soundHint: '会话结束时播放提示音；开关和铃声记在这个浏览器里。',
+      soundTitle: '提醒铃声',
+      soundHint: '会话结束响一声，需要你审批或回应响两声；开关和铃声记在这个浏览器里。',
+      soundAttention: '需要你回应时也响铃',
       soundOn: '开启',
       soundOff: '关闭',
       soundRing: '铃声',
@@ -88,13 +94,16 @@ window.__ModuleLoader__.load({
       subtitleClear: 'Nothing needs your attention right now',
       statRunning: '{n} running',
       statFinished: '{n} finished, unread',
+      statAttention: '{n} waiting for you',
       loading: 'Loading sessions…',
       groupActive: 'Running',
       groupCompleted: 'Finished, unread',
+      groupAttention: 'Waiting for you',
       emptyActive: 'No session is running',
       emptyCompleted: 'No finished session awaits review',
-      emptyHint: 'Sessions appear here while they run, and when they finish while you are elsewhere.',
-      hint: 'One conversation is one row. A finished reminder stays until you open it from the Finished group; a conversation that awaits your answer stays until you respond.',
+      emptyAttention: 'Nothing awaits your response',
+      emptyHint: 'Sessions appear here while they run, when they need your answer, and when they finish.',
+      hint: 'Anything waiting for you leads the page. One conversation is one row, and a finished reminder stays until you open it from the Finished group.',
       statusRunning: 'Running',
       statusApproval: 'Waiting for approval',
       statusQuestion: 'Waiting for your answer',
@@ -104,9 +113,11 @@ window.__ModuleLoader__.load({
       statusIdle: 'Idle',
       folderRunning: '{n} running',
       folderCompleted: '{n} finished, unread',
+      folderWaiting: '{n} waiting for you',
       subagents: '{n} subagents',
-      soundTitle: 'Finish sound',
-      soundHint: 'Plays a ring when a conversation finishes; the switch and ring are stored in this browser.',
+      soundTitle: 'Reminder sound',
+      soundHint: 'One ring when a conversation finishes, two when it needs your approval or answer; the switch and ring are stored in this browser.',
+      soundAttention: 'Also ring when I am needed',
       soundOn: 'On',
       soundOff: 'Off',
       soundRing: 'Ring',
@@ -140,8 +151,10 @@ window.__ModuleLoader__.load({
 .smr-stat{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:11px;background:color-mix(in oklab,var(--dsw-alias-label-primary) 6%,transparent);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:22px;font-variant-numeric:tabular-nums}
 .smr-statMark{display:inline-flex;align-items:center;color:var(--dsw-alias-state-business-primary)}
 .smr-statMark[data-kind=finished]{color:var(--dsw-alias-state-success-primary)}
+.smr-statMark[data-kind=waiting]{color:var(--dsw-alias-state-warn-primary)}
 .smr-groupMark{display:inline-flex;align-items:center;color:var(--dsw-alias-state-business-primary)}
 .smr-groupMark[data-kind=finished]{color:var(--dsw-alias-state-success-primary)}
+.smr-groupMark[data-kind=waiting]{color:var(--dsw-alias-state-warn-primary)}
 .smr-loading{padding:16px 2px;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px}
 .smr-group{margin-top:22px}
 .smr-groupHead{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:0 12px}
@@ -184,6 +197,7 @@ window.__ModuleLoader__.load({
 .smr-badge{position:absolute;right:-6px;box-sizing:border-box;min-width:13px;height:13px;padding:0 3px;color:#fff;font-size:9px;font-weight:600;line-height:13px;font-variant-numeric:tabular-nums;text-align:center;box-shadow:0 0 0 1.5px var(--dsw-specific-sidebar-fill)}
 .smr-badge[data-kind=running]{top:-6px;border-radius:7px;background:var(--dsw-alias-state-business-primary)}
 .smr-badge[data-kind=finished]{bottom:-6px;border-radius:4px;background:var(--dsw-alias-state-success-primary)}
+.smr-badge[data-kind=waiting]{top:-6px;right:auto;left:-6px;border-radius:7px;background:var(--dsw-alias-state-warn-primary)}
 .smr-glyph[data-solo=finished] .smr-badge[data-kind=finished]{top:-6px;bottom:auto}
 /* Workspace-row badges: written into the shipped row element (no row slot
    exists), pinned to its inline end and hidden while the row shows its own
@@ -194,6 +208,7 @@ window.__ModuleLoader__.load({
 .smr-wsBadge{box-sizing:border-box;min-width:13px;height:13px;padding:0 3px;color:#fff;font-size:9px;font-weight:600;line-height:13px;font-variant-numeric:tabular-nums;text-align:center}
 .smr-wsBadge[data-kind=running]{border-radius:7px;background:var(--dsw-alias-state-business-primary)}
 .smr-wsBadge[data-kind=finished]{border-radius:4px;background:var(--dsw-alias-state-success-primary)}
+.smr-wsBadge[data-kind=waiting]{border-radius:7px;background:var(--dsw-alias-state-warn-primary)}
 `;
 
     const EMPTY_STATUSES = new Map();
@@ -225,6 +240,12 @@ window.__ModuleLoader__.load({
         current = parent;
       }
       return current;
+    }
+
+    /** A stable name for one pending request across snapshots. */
+    function pendingKeyOf(interaction) {
+      if (typeof interaction.key === 'string' && interaction.key.length > 0) return interaction.key;
+      return typeof interaction.kind === 'string' && interaction.kind.length > 0 ? interaction.kind : 'pending';
     }
 
     /** How much one pending request outranks another across a lineage. */
@@ -292,7 +313,9 @@ window.__ModuleLoader__.load({
     let stopTick = 0;
     let primed = false;
     let pendingFinishes = 0;
+    let pendingAlerts = 0;
     const lastActiveOf = new Map();
+    const lastPendingOf = new Map();
     let revision = 0;
     const revisionListeners = new Set();
 
@@ -367,16 +390,21 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Ring once per batch of conversations that stopped running.
-     *
-     * Children stopping mid-flight redraw the green count but stay quiet; the
-     * chime follows the conversation itself, which is what "it finished" means
-     * to the user.
+     * Ring for what this batch brought: two rings when a conversation started
+     * needing the user, one when a conversation finished, nothing when only a
+     * child stopping mid-flight redrew the green count.
      */
-    function ringPendingFinish() {
-      if (pendingFinishes === 0) return;
+    function ringReminders() {
+      const waiting = pendingAlerts;
+      const finished = pendingFinishes;
+      pendingAlerts = 0;
       pendingFinishes = 0;
-      if (sound.on) playRing(sound.ring);
+      if (!sound.on) return;
+      if (waiting > 0 && sound.attention !== false) {
+        playRing(sound.ring, 2);
+        return;
+      }
+      if (finished > 0) playRing(sound.ring, 1);
     }
 
     // --- Finish sound -------------------------------------------------------
@@ -480,7 +508,7 @@ window.__ModuleLoader__.load({
 
     /** Stored preference: whether to ring, and which ring. */
     function loadSound() {
-      const fallback = { on: true, ring: RINGS[0].id };
+      const fallback = { on: true, ring: RINGS[0].id, attention: true };
       try {
         const raw = window.localStorage.getItem(RING_STORE);
         if (typeof raw !== 'string' || raw.length === 0) return fallback;
@@ -488,6 +516,7 @@ window.__ModuleLoader__.load({
         return {
           on: parsed?.on !== false,
           ring: RINGS.some((ring) => ring.id === parsed?.ring) ? parsed.ring : fallback.ring,
+          attention: parsed?.attention !== false,
         };
       } catch {
         return fallback;
@@ -498,9 +527,9 @@ window.__ModuleLoader__.load({
     let audio;
 
     function saveSound(next) {
-      sound = next;
+      sound = { ...sound, ...next };
       try {
-        window.localStorage.setItem(RING_STORE, JSON.stringify(next));
+        window.localStorage.setItem(RING_STORE, JSON.stringify(sound));
       } catch {
         // A browser that refuses storage still keeps the choice for this page.
       }
@@ -522,28 +551,37 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Play one ring by id, scheduling every note from one context. */
-    function playRing(id) {
+    /** Play one ring by id, scheduling its phrase once per requested play. */
+    function playRing(id, plays = 1) {
       const context = audioContext();
       if (context === undefined) return;
       const ring = RINGS.find((candidate) => candidate.id === id) ?? RINGS[0];
-      const start = context.currentTime + 0.03;
+      let length = 0;
       for (const note of ring.notes) {
-        try {
-          const oscillator = context.createOscillator();
-          const envelope = context.createGain();
-          const at = start + note.at;
-          oscillator.type = note.type ?? 'sine';
-          oscillator.frequency.setValueAtTime(note.freq, at);
-          envelope.gain.setValueAtTime(0.0001, at);
-          envelope.gain.exponentialRampToValueAtTime(note.gain ?? 0.15, at + 0.015);
-          envelope.gain.exponentialRampToValueAtTime(0.0001, at + note.dur);
-          oscillator.connect(envelope);
-          envelope.connect(context.destination);
-          oscillator.start(at);
-          oscillator.stop(at + note.dur + 0.02);
-        } catch {
-          // A browser that refuses scheduling must not break the reminder.
+        if (note.at + note.dur > length) length = note.at + note.dur;
+      }
+      const gap = length + 0.28;
+      const base = context.currentTime + 0.03;
+      const count = Math.max(1, plays);
+      for (let play = 0; play < count; play += 1) {
+        const start = base + play * gap;
+        for (const note of ring.notes) {
+          try {
+            const oscillator = context.createOscillator();
+            const envelope = context.createGain();
+            const at = start + note.at;
+            oscillator.type = note.type ?? 'sine';
+            oscillator.frequency.setValueAtTime(note.freq, at);
+            envelope.gain.setValueAtTime(0.0001, at);
+            envelope.gain.exponentialRampToValueAtTime(note.gain ?? 0.15, at + 0.015);
+            envelope.gain.exponentialRampToValueAtTime(0.0001, at + note.dur);
+            oscillator.connect(envelope);
+            envelope.connect(context.destination);
+            oscillator.start(at);
+            oscillator.stop(at + note.dur + 0.02);
+          } catch {
+            // A browser that refuses scheduling must not break the reminder.
+          }
         }
       }
     }
@@ -584,6 +622,16 @@ window.__ModuleLoader__.load({
         const previous = lastActiveOf.get(root);
         lastActiveOf.set(root, facts.active);
         if (previous === true && !facts.active) pendingFinishes += 1;
+      }
+      for (const root of lastPendingOf.keys()) {
+        if (!byRoot.has(root)) lastPendingOf.delete(root);
+      }
+      for (const [root, facts] of byRoot) {
+        const key = facts.pending === undefined ? undefined : pendingKeyOf(facts.pending);
+        const previous = lastPendingOf.get(root);
+        const known = lastPendingOf.has(root);
+        lastPendingOf.set(root, key);
+        if (known && key !== undefined && previous !== key) pendingAlerts += 1;
       }
       return { byId, byRoot };
     }
@@ -657,20 +705,23 @@ window.__ModuleLoader__.load({
       };
     }
 
-    /** Split complete Sessions into the running and finished groups. */
+    /** Split complete Sessions into the waiting, running and finished groups. */
     function reminderGroups(list, statuses) {
       const { byRoot } = completeSessions(list, statuses);
+      const waiting = [];
       const running = [];
       const finished = [];
       for (const facts of byRoot.values()) {
         const row = conversationState(facts);
-        if (isActive(row.status)) running.push(row);
+        if (row.pending !== undefined) waiting.push(row);
+        else if (isActive(row.status)) running.push(row);
         else if (row.finished) finished.push(row);
       }
       const newestFirst = (left, right) => right.updatedAt - left.updatedAt;
+      waiting.sort(newestFirst);
       running.sort(newestFirst);
       finished.sort(newestFirst);
-      return { running, finished };
+      return { waiting, running, finished };
     }
 
     function Chevron() {
@@ -751,6 +802,23 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /** Exclamation mark: something needs the user. */
+    function MarkAttention() {
+      return h(
+        'svg',
+        { width: 10, height: 10, viewBox: '0 0 10 10', 'aria-hidden': 'true', focusable: 'false' },
+        h('path', {
+          d: 'M5 1.7 9 8.3H1Z',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.2,
+          strokeLinejoin: 'round',
+        }),
+        h('path', { d: 'M5 4.1v2', stroke: 'currentColor', strokeWidth: 1.1, strokeLinecap: 'round' }),
+        h('path', { d: 'M5 7.1v.6', stroke: 'currentColor', strokeWidth: 1.1, strokeLinecap: 'round' }),
+      );
+    }
+
     function ReminderGroup({ kind, heading, count, rows, emptyText, t, openSession, now }) {
       return h(
         'section',
@@ -761,7 +829,8 @@ window.__ModuleLoader__.load({
           h(
             'h2',
             { className: 'smr-groupTitle' },
-            h('span', { className: 'smr-groupMark', 'data-kind': kind }, kind === 'running' ? MarkRunning() : MarkFinished()),
+            h('span', { className: 'smr-groupMark', 'data-kind': kind },
+              kind === 'waiting' ? MarkAttention() : kind === 'running' ? MarkRunning() : MarkFinished()),
             heading,
           ),
           count > 0 ? h('span', { className: 'smr-count' }, String(count)) : null,
@@ -776,12 +845,13 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /** The finish-sound row: a switch, a ring choice, and a preview. */
+    /** The reminder-sound row: a master switch, a ring choice, the attention switch, and a preview. */
     function SoundSettings({ t }) {
       const revision = useRevision();
       void revision;
       const enabled = sound.on;
       const ringId = sound.ring;
+      const attention = sound.attention !== false;
       return h(
         'section',
         { className: 'smr-sound', 'aria-label': t('soundTitle') },
@@ -798,7 +868,7 @@ window.__ModuleLoader__.load({
               'aria-checked': enabled ? 'true' : 'false',
               'data-on': enabled ? '1' : undefined,
               onClick: () => {
-                saveSound({ on: !enabled, ring: ringId });
+                saveSound({ on: !enabled });
                 if (!enabled) playRing(ringId);
               },
             },
@@ -818,7 +888,7 @@ window.__ModuleLoader__.load({
               'aria-label': t('soundRing'),
               onChange: (event) => {
                 const next = event.target.value;
-                saveSound({ on: enabled, ring: next });
+                saveSound({ ring: next });
                 playRing(next);
               },
             },
@@ -830,11 +900,28 @@ window.__ModuleLoader__.load({
             t('soundPreview'),
           ),
         ),
+        h(
+          'div',
+          { className: 'smr-soundRow' },
+          h(
+            'button',
+            {
+              type: 'button',
+              role: 'switch',
+              className: 'smr-switch',
+              'aria-checked': attention ? 'true' : 'false',
+              'data-on': attention ? '1' : undefined,
+              onClick: () => saveSound({ attention: !attention }),
+            },
+            h('span', { className: 'smr-switchTrack', 'aria-hidden': 'true' }, h('span', { className: 'smr-switchKnob' })),
+            h('span', null, t('soundAttention')),
+          ),
+        ),
         h('p', { className: 'smr-soundHint' }, t('soundHint')),
       );
     }
 
-    /** The sidebar panel page: running conversations first, then unread completions. */
+    /** The sidebar panel page: what needs the user first, then running, then finished. */
     function ReminderPage(props) {
       const { t, openSession } = props;
       const useList = typeof props.useSessions === 'function' ? props.useSessions : useEmptySessions;
@@ -850,14 +937,28 @@ window.__ModuleLoader__.load({
       }, []);
 
       const groups = React.useMemo(() => reminderGroups(list, statuses), [list, statuses, revision]);
+      const waiting = groups.waiting;
       const running = groups.running;
       const finished = groups.finished;
-      const loading = list.phase !== 'ready' && running.length === 0 && finished.length === 0;
-      const hasRows = running.length + finished.length > 0;
+      const loading = list.phase !== 'ready' && waiting.length === 0 && running.length === 0 && finished.length === 0;
+      const hasRows = waiting.length + running.length + finished.length > 0;
       const body = loading
         ? h('div', { className: 'smr-loading' }, t('loading'))
         : hasRows
           ? [
+              waiting.length > 0
+                ? h(ReminderGroup, {
+                    key: 'waiting',
+                    kind: 'waiting',
+                    heading: t('groupAttention'),
+                    count: waiting.length,
+                    rows: waiting,
+                    emptyText: t('emptyAttention'),
+                    t,
+                    openSession,
+                    now,
+                  })
+                : null,
               h(ReminderGroup, {
                 key: 'running',
                 kind: 'running',
@@ -881,7 +982,7 @@ window.__ModuleLoader__.load({
                 now,
               }),
               h('p', { key: 'hint', className: 'smr-hint' }, t('hint')),
-            ]
+            ].filter(Boolean)
           : h('div', { className: 'smr-empty smr-emptyTop' }, t('emptyHint'));
 
       return h(
@@ -901,6 +1002,14 @@ window.__ModuleLoader__.load({
                 ? h(
                     'div',
                     { className: 'smr-stats' },
+                    waiting.length > 0
+                      ? h(
+                          'span',
+                          { className: 'smr-stat' },
+                          h('span', { className: 'smr-statMark', 'data-kind': 'waiting' }, MarkAttention()),
+                          t('statAttention', { n: waiting.length }),
+                        )
+                      : null,
                     h(
                       'span',
                       { className: 'smr-stat' },
@@ -932,14 +1041,24 @@ window.__ModuleLoader__.load({
       const statuses = useStatus((snapshot) => snapshot);
       const revision = useRevision();
       const groups = React.useMemo(() => reminderGroups(list, statuses), [list, statuses, revision]);
+      const waiting = groups.waiting.length;
       const active = groups.running.length;
       const completed = groups.finished.length;
 
-      // One chime per batch of stops, never for the baseline this page opened on.
+      // One chime per batch, never for the baseline this page opened on.
       React.useEffect(() => {
-        ringPendingFinish();
+        ringReminders();
       }, [list, statuses, revision]);
       const badges = [];
+      if (waiting > 0) {
+        badges.push(
+          h(
+            'span',
+            { key: 'waiting', className: 'smr-badge', 'data-kind': 'waiting' },
+            waiting > 9 ? '9+' : String(waiting),
+          ),
+        );
+      }
       if (active > 0) {
         badges.push(
           h(
@@ -990,14 +1109,13 @@ window.__ModuleLoader__.load({
     const BADGE_CLUSTER = 'smr-wsBadges';
 
     /**
-     * Aggregate one Workspace's complete Sessions into its two activity counts.
+     * Aggregate one Workspace's complete Sessions into its three counts.
      *
      * Counts follow the same fold as the sidebar bell and the reminder page:
-     * `running`/`pendingInteraction` (a pending interaction keeps its Session
-     * running) and the finished group belong to the conversation, a Workspace's
-     * subagent children never add a second count, and green stays until the
-     * conversation is opened. Archived Sessions stay out, so a count never
-     * disagrees with the tree the user can see.
+     * waiting (needs the user), running, and the finished group belong to the
+     * conversation, a Workspace's subagent children never add a second count,
+     * and green stays until the conversation is opened. Archived Sessions stay
+     * out, so a count never disagrees with the tree the user can see.
      */
     function workspaceCounts(items, list, statuses, archivedIds) {
       const archived = new Set(Array.isArray(archivedIds) ? archivedIds : []);
@@ -1007,6 +1125,7 @@ window.__ModuleLoader__.load({
       for (const workspace of items) {
         const sessionIds = Array.isArray(workspace.sessionIds) ? workspace.sessionIds : [];
         const seen = new Set();
+        let waiting = 0;
         let running = 0;
         let finished = 0;
         for (const id of sessionIds) {
@@ -1016,11 +1135,12 @@ window.__ModuleLoader__.load({
           const facts = byRoot.get(root);
           if (facts === undefined) continue;
           const state = conversationState(facts);
-          if (isActive(state.status)) running += 1;
+          if (state.status.pendingInteraction !== undefined) waiting += 1;
+          else if (isActive(state.status)) running += 1;
           else if (state.finished) finished += 1;
         }
-        if (running > 0 || finished > 0) {
-          counts.set(String(workspace.workspaceId), { running, finished });
+        if (waiting > 0 || running > 0 || finished > 0) {
+          counts.set(String(workspace.workspaceId), { waiting, running, finished });
         }
       }
       return counts;
@@ -1029,6 +1149,9 @@ window.__ModuleLoader__.load({
     /** The badges one Workspace row carries, in display order. */
     function badgeModel(counts, t) {
       const model = [];
+      if (counts.waiting > 0) {
+        model.push({ kind: 'waiting', n: counts.waiting, label: t('folderWaiting', { n: counts.waiting }) });
+      }
       if (counts.running > 0) {
         model.push({ kind: 'running', n: counts.running, label: t('folderRunning', { n: counts.running }) });
       }
